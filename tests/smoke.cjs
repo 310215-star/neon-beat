@@ -16,6 +16,9 @@ class FakeElement {
     this.textContent = '';
     this.innerHTML = '';
     this.value = '';
+    this.disabled = false;
+    this.options = this.id === 'difficulty' ? [{text:'簡單 · 慢速譜面'},{text:'普通 · 標準譜面'},{text:'困難 · 加密譜面'}] : [];
+    this.selectedIndex = 1;
     this.style = {};
     this.dataset = {};
     this.listeners = new Map();
@@ -60,7 +63,7 @@ function createGame(initialStorage = {}) {
 
   const selectors = [
     '#stage', '#overlay', '#start', '#score', '#best', '#combo', '#hits', '#misses',
-    '#accuracy', '#progress', '#feedback', '#combo-text', '#countdown', '#sound', '#pause', '#resume', '#restart', '#offset', '#offset-value', '#offset-reset',
+    '#accuracy', '#progress', '#feedback', '#combo-text', '#countdown', '#sound', '#pause', '#resume', '#restart', '#offset', '#offset-value', '#offset-reset', '#track-select', '#difficulty', '#perfect-window', '#good-window', '#start-summary',
   ];
   const elements = Object.fromEntries(selectors.map((selector) => [selector, new FakeElement(selector.slice(1))]));
   const lanes = Array.from({ length: 4 }, (_, lane) => {
@@ -108,6 +111,7 @@ function createGame(initialStorage = {}) {
     localStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     requestAnimationFrame(callback) { nextFrame = callback; return 1; },
     cancelAnimationFrame() { nextFrame = null; },
+    Audio: class { constructor(){this.currentTime=0;this.muted=false;this.src='';} play(){return Promise.resolve();} pause(){} load(){} },
     setTimeout(callback, delay = 0) {
       const id = ++nextTimer;
       timers.set(id, { callback, due: now + delay });
@@ -147,6 +151,19 @@ function createGame(initialStorage = {}) {
 const game = createGame();
 const beatMs = 60_000 / 112;
 const countInMs = beatMs * 4;
+const firstHitMs = countInMs + 2 * beatMs;
+
+const settingsGame = createGame();
+assert.equal(settingsGame.elements['#good-window'].textContent, '±150ms');
+settingsGame.elements['#track-select'].value = 'radio';
+settingsGame.elements['#track-select'].emit('change');
+assert.equal(settingsGame.storage.get('neonbeat-track'), 'radio');
+assert.match(settingsGame.elements['#start-summary'].textContent, /120 BPM/);
+settingsGame.elements['#difficulty'].value = 'hard';
+settingsGame.elements['#difficulty'].emit('change');
+assert.equal(settingsGame.storage.get('neonbeat-difficulty'), 'hard');
+assert.equal(settingsGame.elements['#perfect-window'].textContent, '±40ms');
+assert.equal(settingsGame.elements['#good-window'].textContent, '±100ms');
 
 // Starting the track emits a tempo cue, and a lane press on the first note earns PERFECT.
 game.start();
@@ -159,7 +176,7 @@ game.frame(beatMs);
 assert.equal(game.audioTones, 2, 'the metronome should advance with the BPM');
 assert.equal(game.elements['#countdown'].textContent, '3', 'the visual count-in should follow the BPM');
 assert.equal(game.elements['#stage'].classList.contains('beat-flash'), true, 'the hit line should pulse on later beats');
-game.frame(countInMs);
+game.frame(firstHitMs);
 assert.equal(game.elements['#countdown'].textContent, '');
 assert.equal(game.elements['#countdown'].classList.contains('hidden'), true);
 game.lanes[0].emit('pointerdown');
@@ -171,13 +188,13 @@ assert.match(game.elements['#feedback'].textContent, /ON BEAT/);
 // Hit feedback reports the signed timing offset for early and late presses.
 const earlyGame = createGame();
 earlyGame.start();
-earlyGame.frame(countInMs - 30);
+earlyGame.frame(firstHitMs - 30);
 earlyGame.lanes[0].emit('pointerdown');
 assert.match(earlyGame.elements['#feedback'].textContent, /30ms EARLY/);
 
 const lateGame = createGame();
 lateGame.start();
-lateGame.frame(countInMs + 90);
+lateGame.frame(firstHitMs + 90);
 lateGame.lanes[0].emit('pointerdown');
 assert.match(lateGame.elements['#feedback'].textContent, /90ms LATE/);
 assert.match(lateGame.elements['#feedback'].textContent, /^GOOD/);
@@ -196,7 +213,7 @@ assert.equal(calibratedGame.storage.get('neonbeat-input-offset'), '0');
 calibratedGame.elements['#offset'].value = '-30';
 calibratedGame.elements['#offset'].emit('input');
 calibratedGame.start();
-calibratedGame.frame(countInMs + 30);
+calibratedGame.frame(firstHitMs + 30);
 calibratedGame.lanes[0].emit('pointerdown');
 assert.match(calibratedGame.elements['#feedback'].textContent, /ON BEAT/);
 const reloadedCalibration = createGame({ 'neonbeat-input-offset': '-30' });
@@ -204,15 +221,15 @@ assert.equal(reloadedCalibration.elements['#offset'].value, '-30');
 assert.equal(reloadedCalibration.elements['#offset-value'].textContent, '-30ms');
 const earlyCalibration = createGame({ 'neonbeat-input-offset': '20' });
 earlyCalibration.start();
-earlyCalibration.frame(countInMs - 20);
+earlyCalibration.frame(firstHitMs - 20);
 earlyCalibration.lanes[0].emit('pointerdown');
 assert.match(earlyCalibration.elements['#feedback'].textContent, /ON BEAT/);
 const soundPreferenceGame = createGame();
-assert.equal(soundPreferenceGame.elements['#sound'].textContent, '♫ 音效開', 'sound should be enabled for first-time visitors');
+assert.equal(soundPreferenceGame.elements['#sound'].textContent, '♫ 聲音開', 'sound should be enabled for first-time visitors');
 soundPreferenceGame.elements['#sound'].emit('click');
 assert.equal(soundPreferenceGame.storage.get('neonbeat-sound'), 'off');
 const reloadedSoundGame = createGame({ 'neonbeat-sound': 'off' });
-assert.equal(reloadedSoundGame.elements['#sound'].textContent, '♫ 音效關', 'muted preference should survive reload');
+assert.equal(reloadedSoundGame.elements['#sound'].textContent, '♫ 聲音關', 'muted preference should survive reload');
 reloadedSoundGame.start();
 assert.equal(reloadedSoundGame.audioTones, 0, 'stored mute preference should silence the track');
 reloadedSoundGame.elements['#sound'].emit('click');
@@ -224,13 +241,13 @@ assert.equal(clampedCalibration.elements['#offset'].value, '120');
 assert.equal(clampedCalibration.elements['#offset-value'].textContent, '+120ms');
 const lateEdgeCalibration = createGame({ 'neonbeat-input-offset': '-120' });
 lateEdgeCalibration.start();
-lateEdgeCalibration.frame(countInMs + 260);
+lateEdgeCalibration.frame(firstHitMs + 260);
 lateEdgeCalibration.lanes[0].emit('pointerdown');
 assert.equal(lateEdgeCalibration.elements['#misses'].textContent, 0);
 assert.match(lateEdgeCalibration.elements['#feedback'].textContent, /140ms LATE/);
 const earlyEdgeCalibration = createGame({ 'neonbeat-input-offset': '120' });
 earlyEdgeCalibration.start();
-earlyEdgeCalibration.frame(countInMs - 260);
+earlyEdgeCalibration.frame(firstHitMs - 260);
 earlyEdgeCalibration.lanes[0].emit('pointerdown');
 assert.equal(earlyEdgeCalibration.elements['#misses'].textContent, 0);
 assert.match(earlyEdgeCalibration.elements['#feedback'].textContent, /140ms EARLY/);
@@ -248,15 +265,15 @@ assert.equal(mutedPulseGame.audioTones, 0);
 assert.equal(mutedPulseGame.elements['#stage'].classList.contains('beat-flash'), true);
 
 // Restart, miss the first note, then press the second chart lane with its keyboard key.
-const restartAt = countInMs;
+const restartAt = firstHitMs;
 game.start();
-game.frame(restartAt + countInMs + 200);
+game.frame(restartAt + firstHitMs + 200);
 assert.equal(game.elements['#misses'].textContent, 1);
-game.frame(restartAt + countInMs + beatMs);
+game.frame(restartAt + firstHitMs + beatMs);
 game.key('j');
 assert.equal(game.elements['#score'].textContent, '000300');
 assert.equal(game.elements['#hits'].textContent, 1);
-game.frame(restartAt + 45_001);assert.match(game.elements['#overlay'].innerHTML, /TRACK COMPLETE/);
+game.frame(restartAt + countInMs + 60_001);assert.match(game.elements['#overlay'].innerHTML, /TRACK COMPLETE/);
 
 // Time spent in a hidden tab is excluded, so returning does not cause a burst of misses.
 const visibilityGame = createGame();
@@ -266,7 +283,7 @@ visibilityGame.visibility(true, 800);
 visibilityGame.frame(20_000);
 assert.equal(visibilityGame.elements['#misses'].textContent, 0);
 visibilityGame.visibility(false, 20_000);
-visibilityGame.frame(20_000 + countInMs - 800);
+visibilityGame.frame(20_000 + firstHitMs - 800);
 visibilityGame.lanes[0].emit('pointerdown');
 assert.equal(visibilityGame.elements['#hits'].textContent, 1);
 assert.equal(visibilityGame.elements['#misses'].textContent, 0);
@@ -282,7 +299,7 @@ assert.equal(manualPauseGame.elements['#hits'].textContent, 0);
 manualPauseGame.frame(20_000);
 assert.equal(manualPauseGame.elements['#misses'].textContent, 0);
 manualPauseGame.elements['#resume'].emit('click');
-manualPauseGame.frame(20_000 + countInMs - 900);
+manualPauseGame.frame(20_000 + firstHitMs - 900);
 manualPauseGame.lanes[0].emit('pointerdown');
 assert.equal(manualPauseGame.elements['#hits'].textContent, 1);
 assert.equal(manualPauseGame.elements['#misses'].textContent, 0);
@@ -292,3 +309,4 @@ manualPauseGame.key('Escape');
 assert.equal(manualPauseGame.elements['#combo-text'].textContent, 'KEEP IT UP');
 
 console.log('NEON BEAT smoke checks passed: count-in, beat pulse, early/late offsets, input calibration/reset, pointer/keyboard hits, miss, best score, pause, and finish.');
+

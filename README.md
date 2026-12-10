@@ -4,7 +4,7 @@
 
 ## 開始遊玩
 
-直接以瀏覽器開啟 `index.html`。按「開始遊戲」後會在 HUD 狀態欄先顯示四拍倒數，再用鍵盤 `D F J K` 或點擊畫面底部四個軌道。命中線會跟著節拍閃爍，關閉音效也能看見拍點；音效開關狀態會保存在目前瀏覽器。命中回饋會顯示提前或延後的毫秒數；側欄的輸入補償預設 `0ms`，可按 5ms 步進調整 ±120ms 並保存在目前瀏覽器。若常看到 EARLY 可調正值，若常看到 LATE 可調負值，也可一鍵重設為 0ms。遊戲中可按 HUD 暫停鈕或 `Escape` 暫停／接續；切換到背景分頁時也會自動凍結遊戲時間。音符有 PERFECT（±65ms）與 GOOD（±150ms）判定；每局約 45 秒，最高分保存在目前瀏覽器。
+直接以瀏覽器開啟 `index.html`。先選擇三首授權歌曲之一，再選簡單、普通或困難；選擇會保存在目前瀏覽器。每局 60 秒，會依歌曲 BPM 顯示四拍倒數並同步播放音樂與譜面，音樂開始後兩拍出現第一個命中點。簡單每兩拍一音、判定 ±85／190ms；普通每拍一音、判定 ±65／150ms；困難每半拍一音、判定 ±40／100ms。用鍵盤 `D F J K` 或點擊畫面底部四個軌道。命中線跟著歌曲節拍閃爍，聲音開關也會控制歌曲與音效。輸入補償預設 `0ms`，可按 5ms 步進調整 ±120ms；遊戲中可按 HUD 暫停鈕或 `Escape`，背景分頁也會自動凍結播放與遊戲時鐘。最高分與設定保存在本機瀏覽器。
 
 ## 專案文件
 
@@ -19,3 +19,9 @@ GitHub Actions workflow 位於 `.github/workflows/pages.yml`。推送到 `main` 
 ## 執行 smoke check
 
 執行 `npm test` 可在 Node.js 中驗證節拍提示、點擊與鍵盤命中、分數、失誤、結算，以及 HTML 結尾沒有孤立文字。測試不需要額外套件。
+
+## 音樂與授權
+
+曲目為 Purrple Cat 的 **Starry Night**（約 112 BPM）、**The Midnight Diner**（約 127 BPM）與 **3 A.M. Radio**（約 120 BPM），音訊由 [Free Game Music 的 Neon District 曲目目錄](https://www.freegamemusic.com/zones/city/)託管並採 [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) 授權。音源使用第三方 HTTPS 播放，遊戲需要網路連線；曲目 BPM 是目錄估值，實際偏差可用輸入補償調整。
+
+授權要求的署名：**Music by Purrple Cat (purrplecat.com), licensed under CC BY 4.0: creativecommons.org/licenses/by/4.0/.**
